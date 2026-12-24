@@ -21,6 +21,8 @@
       justify-content: center;
       align-items: center;
       height: 100vh;
+      height: 100dvh;
+      /* 移动端地址栏伸缩时避免 100vh 抖动 */
       background-color: var(--bg-color);
       /* 背景色稍微调暗，让烟花更突出 */
       background-image: radial-gradient(circle at center, #111 0%, #000 100%);
@@ -104,11 +106,13 @@
       /* 使用渐变文字让它更喜庆 */
       background: linear-gradient(to right, var(--accent-color), var(--primary-color));
       -webkit-background-clip: text;
+      background-clip: text;
       -webkit-text-fill-color: transparent;
       display: none;
       /* 简单的浮动动画 */
       animation: floatText 3s ease-in-out infinite;
-      text-shadow: 0 0 30px rgba(255, 77, 77, 0.5);
+      /* 渐变文字改用 filter 发光，避免 text-shadow 与透明填充冲突 */
+      filter: drop-shadow(0 0 30px rgba(255, 77, 77, 0.5));
     }
 
     @keyframes floatText {
@@ -191,7 +195,6 @@
     // 1. 倒计时逻辑
     // ===========================
     const targetDateStr = `January 1, ${year + 1} 00:00:00`; // 目标时间
-    let fireworksStarted = false;
 
     function updateCountdown() {
       const targetTime = new Date(targetDateStr).getTime();
@@ -205,11 +208,8 @@
         document.getElementById('message').style.display = 'block';
         clearInterval(timerInterval);
 
-        // 启动烟花 (只启动一次)
-        if (!fireworksStarted) {
-          startFireworkShow();
-          fireworksStarted = true;
-        }
+        // 启动烟花（startFireworkShow 内部保证只启动一次）
+        startFireworkShow();
         return;
       }
 
@@ -235,11 +235,32 @@
     const canvas = document.getElementById('fireworksCanvas');
     const ctx = canvas.getContext('2d');
     let particles = [];
+    let animationId = null; // 保证动画循环全局唯一
+    let showStarted = false; // 保证烟花秀只启动一次
+    let viewWidth = 0; // 视口逻辑宽度（CSS 像素）
+    let viewHeight = 0; // 视口逻辑高度（CSS 像素）
+    let dpr = 1; // 设备像素比
 
-    // 设置画布大小为全屏
+    // 设置画布大小为全屏，并按设备像素比缩放避免高清屏发虚
     function resizeCanvas() {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
+      const prevWidth = viewWidth;
+      const prevHeight = viewHeight;
+      viewWidth = window.innerWidth;
+      viewHeight = window.innerHeight;
+      dpr = window.devicePixelRatio || 1;
+      // 重设 canvas.width/height 会清空画布并重置变换，必须随后重设 transform
+      canvas.width = Math.round(viewWidth * dpr);
+      canvas.height = Math.round(viewHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // 视口变化时按比例迁移已有粒子，避免滞留在旧区域
+      if (prevWidth && prevHeight) {
+        const scaleX = viewWidth / prevWidth;
+        const scaleY = viewHeight / prevHeight;
+        particles.forEach(p => {
+          p.x *= scaleX;
+          p.y *= scaleY;
+        });
+      }
     }
     window.addEventListener('resize', resizeCanvas);
     resizeCanvas();
@@ -305,45 +326,42 @@
       }
     }
 
-    // 动画循环
+    // 动画循环（由 startFireworkShow 的 showStarted 保证只启动一条）
     function animateFireworks() {
-      requestAnimationFrame(animateFireworks);
+      animationId = requestAnimationFrame(animateFireworks);
       // 关键点：使用半透明黑色覆盖，形成拖尾效果
       ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillRect(0, 0, viewWidth, viewHeight);
 
-      particles.forEach((particle, index) => {
-        if (particle.alpha > 0) {
-          particle.update();
-          particle.draw();
-        } else {
-          // 移除消失的粒子
-          particles.splice(index, 1);
-        }
-      });
+      // 先统一更新，再过滤掉消失的粒子，最后绘制（避免遍历中 splice 跳过元素）
+      particles.forEach(particle => particle.update());
+      particles = particles.filter(particle => particle.alpha > 0);
+      particles.forEach(particle => particle.draw());
     }
 
-    // 开始烟花秀的函数
+    // 开始烟花秀的函数（幂等，重复调用直接返回）
     function startFireworkShow() {
+      if (showStarted) return;
+      showStarted = true;
       animateFireworks(); // 启动动画循环
 
       // 初始来几个大爆炸
-      explode(canvas.width / 2, canvas.height / 3);
-      setTimeout(() => explode(canvas.width / 3, canvas.height / 4), 300);
-      setTimeout(() => explode(canvas.width * 2 / 3, canvas.height / 4), 600);
+      explode(viewWidth / 2, viewHeight / 3);
+      setTimeout(() => explode(viewWidth / 3, viewHeight / 4), 300);
+      setTimeout(() => explode(viewWidth * 2 / 3, viewHeight / 4), 600);
 
       // 持续随机发射
       setInterval(() => {
-        const x = Math.random() * canvas.width;
+        const x = Math.random() * viewWidth;
         // 爆炸点主要集中在屏幕上方 2/3 区域
-        const y = Math.random() * canvas.height * 0.6;
+        const y = Math.random() * viewHeight * 0.6;
         explode(x, y);
       }, 800); // 每 800ms 发射一次
     }
 
     // 【调试提示】：
     // 如果想现在立刻看到烟花效果，请取消下面这行代码的注释：
-    startFireworkShow(); 
+    // startFireworkShow();
   </script>
 </body>
 
