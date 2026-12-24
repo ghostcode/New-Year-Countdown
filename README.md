@@ -2,6 +2,10 @@
 
 一个零依赖的单文件网页：实时倒计时到下一个新年零点，并在零点（或开启调试模式时）用 Canvas 粒子系统呈现烟花秀。直接用浏览器打开 `index.html` 即可运行，无需构建、无需联网。
 
+![项目预览：倒计时与烟花效果](assets/preview.png)
+
+*预览图：开启烟花调试开关时的倒计时画面*
+
 ## 功能特性
 
 - **实时倒计时**：按本地时区计算距离 `次年 1 月 1 日 00:00:00` 的天、时、分、秒，每秒刷新，数字采用等宽数字排版避免跳动。
@@ -24,8 +28,10 @@ python -m http.server 8000
 
 ```text
 New-Year-Countdown/
-├── index.html   # 全部 HTML / CSS / JavaScript（约 350 行）
-└── README.md    # 项目说明
+├── index.html         # 全部 HTML / CSS / JavaScript
+├── assets/
+│   └── preview.png    # 预览截图
+└── README.md          # 项目说明
 ```
 
 ## 实现说明
