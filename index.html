@@ -12,6 +12,7 @@
       --accent-color: #ffd700;
       /* 金色 */
       --bg-color: #0a0a0a;
+      --font-family: 'PingFang SC', 'Microsoft YaHei', 'DengXian', sans-serif;
     }
 
     body {
@@ -27,7 +28,7 @@
       /* 背景色稍微调暗，让烟花更突出 */
       background-image: radial-gradient(circle at center, #111 0%, #000 100%);
       color: white;
-      font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      font-family: var(--font-family);
       overflow: hidden;
       position: relative;
     }
@@ -68,9 +69,8 @@
 
     .time-box {
       background: rgba(255, 255, 255, 0.08);
-      padding: 20px;
-      border-radius: 15px;
-      min-width: 100px;
+      padding: 14px;
+      border-radius: 16px;
       border: 1px solid rgba(255, 255, 255, 0.15);
       backdrop-filter: blur(8px);
       box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
@@ -83,13 +83,109 @@
       box-shadow: 0 8px 25px rgba(255, 77, 77, 0.3);
     }
 
-    .number {
-      display: block;
-      font-size: 3.5rem;
+    /* 翻页牌（flip clock） */
+    .flip-card {
+      position: relative;
+      width: 100px;
+      height: 112px;
+      font-size: 3.2rem;
       font-weight: bold;
       color: white;
       font-variant-numeric: tabular-nums;
+      perspective: 400px;
+      border-radius: 10px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    }
+
+    .card-half {
+      position: absolute;
+      left: 0;
+      width: 100%;
+      height: 50%;
+      overflow: hidden;
+      backface-visibility: hidden;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.08));
+    }
+
+    .card-top,
+    .card-flip-top {
+      top: 0;
+      transform-origin: bottom center;
+      border-radius: 10px 10px 0 0;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.45);
+    }
+
+    .card-bottom,
+    .card-flip-bottom {
+      bottom: 0;
+      transform-origin: top center;
+      border-radius: 0 0 10px 10px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.04));
+    }
+
+    .card-half .digit {
+      position: absolute;
+      left: 0;
+      width: 100%;
+      height: 200%;
+      /* 相对半卡高度的 200% = 整卡高度，保证上下半数字对齐 */
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
       text-shadow: 0 0 10px rgba(255, 255, 255, 0.3);
+    }
+
+    .card-top .digit,
+    .card-flip-top .digit {
+      top: 0;
+    }
+
+    .card-bottom .digit,
+    .card-flip-bottom .digit {
+      bottom: 0;
+    }
+
+    /* 翻转层默认隐藏，翻转时按两段依次动作 */
+    .card-flip-top,
+    .card-flip-bottom {
+      display: none;
+      z-index: 2;
+    }
+
+    .card-flip-bottom {
+      /* 延迟期间保持折起，避免提前露出新值 */
+      transform: rotateX(90deg);
+    }
+
+    .flip-card.flipping .card-flip-top {
+      display: block;
+      animation: flipTop 0.3s ease-in forwards;
+    }
+
+    .flip-card.flipping .card-flip-bottom {
+      display: block;
+      animation: flipBottom 0.3s 0.3s ease-out forwards;
+    }
+
+    @keyframes flipTop {
+      from {
+        transform: rotateX(0deg);
+      }
+
+      to {
+        transform: rotateX(-90deg);
+      }
+    }
+
+    @keyframes flipBottom {
+      from {
+        transform: rotateX(90deg);
+      }
+
+      to {
+        transform: rotateX(0deg);
+      }
     }
 
     .label {
@@ -127,6 +223,39 @@
       }
     }
 
+    /* 字体选择器（右下角极简浮层） */
+    .font-picker {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(8px);
+      color: #aaa;
+      font-size: 0.8rem;
+      letter-spacing: 1px;
+    }
+
+    .font-picker select {
+      background: transparent;
+      border: none;
+      color: #fff;
+      font: inherit;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .font-picker option {
+      background: #1a1a1a;
+      color: #fff;
+    }
+
     /* 移动端适配 */
     @media (max-width: 600px) {
       .countdown-wrapper {
@@ -134,16 +263,18 @@
       }
 
       .time-box {
-        min-width: 65px;
-        padding: 12px 8px;
+        padding: 8px;
       }
 
-      .number {
-        font-size: 1.8rem;
+      .flip-card {
+        width: 62px;
+        height: 70px;
+        font-size: 1.9rem;
       }
 
       .label {
         font-size: 0.7rem;
+        margin-top: 6px;
       }
 
       h1 {
@@ -153,6 +284,12 @@
 
       #message {
         font-size: 2.5rem;
+      }
+
+      .font-picker {
+        right: 12px;
+        bottom: 12px;
+        padding: 6px 9px;
       }
     }
   </style>
@@ -166,24 +303,54 @@
 
     <div class="countdown-wrapper" id="timer">
       <div class="time-box">
-        <span class="number" id="days">00</span>
+        <div class="flip-card" id="days" data-value="00">
+          <div class="card-half card-top"><span class="digit">00</span></div>
+          <div class="card-half card-bottom"><span class="digit">00</span></div>
+          <div class="card-half card-flip-top"><span class="digit">00</span></div>
+          <div class="card-half card-flip-bottom"><span class="digit">00</span></div>
+        </div>
         <span class="label">天</span>
       </div>
       <div class="time-box">
-        <span class="number" id="hours">00</span>
+        <div class="flip-card" id="hours" data-value="00">
+          <div class="card-half card-top"><span class="digit">00</span></div>
+          <div class="card-half card-bottom"><span class="digit">00</span></div>
+          <div class="card-half card-flip-top"><span class="digit">00</span></div>
+          <div class="card-half card-flip-bottom"><span class="digit">00</span></div>
+        </div>
         <span class="label">时</span>
       </div>
       <div class="time-box">
-        <span class="number" id="minutes">00</span>
+        <div class="flip-card" id="minutes" data-value="00">
+          <div class="card-half card-top"><span class="digit">00</span></div>
+          <div class="card-half card-bottom"><span class="digit">00</span></div>
+          <div class="card-half card-flip-top"><span class="digit">00</span></div>
+          <div class="card-half card-flip-bottom"><span class="digit">00</span></div>
+        </div>
         <span class="label">分</span>
       </div>
       <div class="time-box">
-        <span class="number" id="seconds">00</span>
+        <div class="flip-card" id="seconds" data-value="00">
+          <div class="card-half card-top"><span class="digit">00</span></div>
+          <div class="card-half card-bottom"><span class="digit">00</span></div>
+          <div class="card-half card-flip-top"><span class="digit">00</span></div>
+          <div class="card-half card-flip-bottom"><span class="digit">00</span></div>
+        </div>
         <span class="label">秒</span>
       </div>
     </div>
 
     <div id="message">✨ <span class="j-year"></span> 新年快乐 ✨</div>
+  </div>
+
+  <div class="font-picker">
+    <label for="fontSelect">字体</label>
+    <select id="fontSelect" aria-label="选择字体">
+      <option value="sans">默认无衬线</option>
+      <option value="serif">宋体衬线</option>
+      <option value="mono">等宽</option>
+      <option value="kai">楷体</option>
+    </select>
   </div>
 
   <script>
@@ -195,6 +362,34 @@
     // 1. 倒计时逻辑
     // ===========================
     const targetDateStr = `January 1, ${year + 1} 00:00:00`; // 目标时间
+    const pad = n => n.toString().padStart(2, '0');
+
+    // 翻页牌更新：数值变化时，旧值上半向下翻、新值下半向上翻
+    function setFlipValue(card, value) {
+      const oldValue = card.dataset.value;
+      if (oldValue === value) return;
+      card.dataset.value = value;
+
+      const top = card.querySelector('.card-top .digit');
+      const bottom = card.querySelector('.card-bottom .digit');
+      const flipTop = card.querySelector('.card-flip-top .digit');
+      const flipBottom = card.querySelector('.card-flip-bottom .digit');
+
+      card.classList.remove('flipping');
+      top.textContent = value;          // 静态上半先显示新值
+      bottom.textContent = oldValue;    // 静态下半暂留旧值
+      flipTop.textContent = oldValue;   // 翻下的上半是旧值
+      flipBottom.textContent = value;   // 翻上的下半是新值
+
+      void card.offsetWidth; // 强制重排，保证连续翻转都能播放动画
+      card.classList.add('flipping');
+
+      clearTimeout(card._flipTimer);
+      card._flipTimer = setTimeout(() => {
+        bottom.textContent = value;
+        card.classList.remove('flipping');
+      }, 600);
+    }
 
     function updateCountdown() {
       const targetTime = new Date(targetDateStr).getTime();
@@ -219,11 +414,11 @@
       const m = Math.floor((difference % (1000 * 60 * 60)) / (1000 * 60));
       const s = Math.floor((difference % (1000 * 60)) / 1000);
 
-      // 更新 DOM
-      document.getElementById('days').innerText = d.toString().padStart(2, '0');
-      document.getElementById('hours').innerText = h.toString().padStart(2, '0');
-      document.getElementById('minutes').innerText = m.toString().padStart(2, '0');
-      document.getElementById('seconds').innerText = s.toString().padStart(2, '0');
+      // 更新翻页牌
+      setFlipValue(document.getElementById('days'), pad(d));
+      setFlipValue(document.getElementById('hours'), pad(h));
+      setFlipValue(document.getElementById('minutes'), pad(m));
+      setFlipValue(document.getElementById('seconds'), pad(s));
     }
 
     const timerInterval = setInterval(updateCountdown, 1000);
@@ -365,10 +560,45 @@
       }, 800); // 每 800ms 发射一次
     }
 
-    // 点击页面任意位置，在点击处放一束烟花
+    // 点击页面任意位置，在点击处放一束烟花（操作字体选择器时不触发）
     window.addEventListener('click', event => {
+      if (event.target.closest('.font-picker')) return;
       explode(event.clientX, event.clientY);
       ensureAnimationRunning();
+    });
+
+    // ===========================
+    // 3. 字体切换（记忆到本地）
+    // ===========================
+    const FONTS = {
+      sans: "'PingFang SC', 'Microsoft YaHei', 'DengXian', sans-serif",
+      serif: "'Songti SC', 'SimSun', 'Noto Serif SC', Georgia, serif",
+      mono: "'SF Mono', Consolas, 'Courier New', monospace",
+      kai: "'Kaiti SC', 'KaiTi', 'STKaiti', serif"
+    };
+    const fontSelect = document.getElementById('fontSelect');
+
+    function applyFont(key) {
+      document.documentElement.style.setProperty('--font-family', FONTS[key] || FONTS.sans);
+    }
+
+    let savedFont = null;
+    try {
+      savedFont = localStorage.getItem('nyc-font');
+    } catch (e) {
+      /* file:// 等环境下 localStorage 不可用时静默降级 */
+    }
+    if (savedFont && FONTS[savedFont]) {
+      fontSelect.value = savedFont;
+      applyFont(savedFont);
+    }
+    fontSelect.addEventListener('change', () => {
+      applyFont(fontSelect.value);
+      try {
+        localStorage.setItem('nyc-font', fontSelect.value);
+      } catch (e) {
+        /* 忽略存储不可用 */
+      }
     });
 
     // 默认常放烟花：如只想在新年零点触发，注释掉下面这行
