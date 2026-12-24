@@ -6,6 +6,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>新年倒计时 + 烟花秀</title>
   <style>
+    /* 方舟像素字体（SIL OFL 1.1，本地离线加载） */
+    @font-face {
+      font-family: 'Ark Pixel';
+      src: url('assets/ark-pixel-12px-zh_cn.woff2') format('woff2');
+      font-weight: normal;
+      font-style: normal;
+      font-display: swap;
+    }
+
     :root {
       --primary-color: #ff4d4d;
       /* 红色 */
@@ -292,6 +301,41 @@
         padding: 6px 9px;
       }
     }
+
+    /* 像素字体使用 12px 整数倍字号，保证点阵栅格清晰 */
+    body.font-pixel h1 {
+      font-size: 36px;
+    }
+
+    body.font-pixel .flip-card {
+      font-size: 48px;
+    }
+
+    body.font-pixel .label {
+      font-size: 12px;
+    }
+
+    body.font-pixel #message {
+      font-size: 72px;
+    }
+
+    body.font-pixel .font-picker {
+      font-size: 12px;
+    }
+
+    @media (max-width: 600px) {
+      body.font-pixel h1 {
+        font-size: 24px;
+      }
+
+      body.font-pixel .flip-card {
+        font-size: 24px;
+      }
+
+      body.font-pixel #message {
+        font-size: 36px;
+      }
+    }
   </style>
 </head>
 
@@ -350,6 +394,7 @@
       <option value="serif">宋体衬线</option>
       <option value="mono">等宽</option>
       <option value="kai">楷体</option>
+      <option value="pixel">像素字体</option>
     </select>
   </div>
 
@@ -361,8 +406,10 @@
     // ===========================
     // 1. 倒计时逻辑
     // ===========================
-    const targetDateStr = `January 1, ${year + 1} 00:00:00`; // 目标时间
+    // 本地时区次年元旦，只解析一次，避免英文字符串解析与每帧重复构造
+    const targetTime = new Date(year + 1, 0, 1, 0, 0, 0).getTime();
     const pad = n => n.toString().padStart(2, '0');
+    let timerTimeout = null;
 
     // 翻页牌更新：数值变化时，旧值上半向下翻、新值下半向上翻
     function setFlipValue(card, value) {
@@ -392,16 +439,14 @@
     }
 
     function updateCountdown() {
-      const targetTime = new Date(targetDateStr).getTime();
-      const now = new Date().getTime();
-      const difference = targetTime - now;
+      const difference = targetTime - Date.now();
 
       // 时间到！
       if (difference <= 0) {
         document.getElementById('timer').style.display = 'none';
         document.getElementById('title').style.display = 'none';
         document.getElementById('message').style.display = 'block';
-        clearInterval(timerInterval);
+        clearTimeout(timerTimeout);
 
         // 启动烟花（startFireworkShow 内部保证只启动一次）
         startFireworkShow();
@@ -419,10 +464,10 @@
       setFlipValue(document.getElementById('hours'), pad(h));
       setFlipValue(document.getElementById('minutes'), pad(m));
       setFlipValue(document.getElementById('seconds'), pad(s));
-    }
 
-    const timerInterval = setInterval(updateCountdown, 1000);
-    updateCountdown(); // 初始化执行
+      // 对齐到下一整秒，避免固定 1000ms 轮询漂移与后台节流累积误差
+      timerTimeout = setTimeout(updateCountdown, 1000 - (Date.now() % 1000));
+    }
 
     // ===========================
     // 2. 烟花特效逻辑 (Canvas)
@@ -435,6 +480,27 @@
     let viewWidth = 0; // 视口逻辑宽度（CSS 像素）
     let viewHeight = 0; // 视口逻辑高度（CSS 像素）
     let dpr = 1; // 设备像素比
+    const MAX_PARTICLES = 800; // 粒子上限，防止长时间运行或快速连点堆积
+    const SPRITE_SIZE = 32; // 发光粒子精灵边长（逻辑像素）
+    const spriteCache = new Map(); // 按颜色复用离屏精灵，避免每帧 shadowBlur
+
+    // 预渲染带光晕的粒子精灵，绘制时用 drawImage 代替逐粒子 shadowBlur
+    function getParticleSprite(color) {
+      if (spriteCache.has(color)) return spriteCache.get(color);
+      const off = document.createElement('canvas');
+      off.width = Math.round(SPRITE_SIZE * dpr);
+      off.height = Math.round(SPRITE_SIZE * dpr);
+      const octx = off.getContext('2d');
+      octx.scale(dpr, dpr);
+      octx.shadowBlur = 10;
+      octx.shadowColor = color;
+      octx.fillStyle = color;
+      octx.beginPath();
+      octx.arc(SPRITE_SIZE / 2, SPRITE_SIZE / 2, 2.5, 0, Math.PI * 2);
+      octx.fill();
+      spriteCache.set(color, off);
+      return off;
+    }
 
     // 设置画布大小为全屏，并按设备像素比缩放避免高清屏发虚
     function resizeCanvas() {
@@ -443,6 +509,7 @@
       viewWidth = window.innerWidth;
       viewHeight = window.innerHeight;
       dpr = window.devicePixelRatio || 1;
+      spriteCache.clear(); // dpr 可能变化，重建精灵保持清晰
       // 重设 canvas.width/height 会清空画布并重置变换，必须随后重设 transform
       canvas.width = Math.round(viewWidth * dpr);
       canvas.height = Math.round(viewHeight * dpr);
@@ -482,17 +549,12 @@
       }
 
       draw() {
-        ctx.save();
+        // 复用预渲染的发光精灵，按粒子半径缩放，省去每粒子的 shadowBlur
+        const sprite = getParticleSprite(this.color);
+        const size = SPRITE_SIZE * (this.radius / 2.5);
         ctx.globalAlpha = this.alpha;
-        ctx.beginPath();
-        // 绘制圆形粒子
-        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
-        ctx.fillStyle = this.color;
-        ctx.fill();
-        // 添加一点发光效果
-        ctx.shadowBlur = 10;
-        ctx.shadowColor = this.color;
-        ctx.restore();
+        ctx.drawImage(sprite, this.x - size / 2, this.y - size / 2, size, size);
+        ctx.globalAlpha = 1;
       }
 
       update() {
@@ -512,8 +574,10 @@
       // 随机选一个颜色作为主色调
       const mainColor = colors[Math.floor(Math.random() * colors.length)];
 
-      // 每个烟花产生 60-80 个粒子
+      // 每个烟花产生 60-80 个粒子；超出上限时丢弃最旧的粒子
       const particleCount = Math.floor(Math.random() * 20) + 60;
+      const overflow = particles.length + particleCount - MAX_PARTICLES;
+      if (overflow > 0) particles.splice(0, overflow);
       for (let i = 0; i < particleCount; i++) {
         //偶尔混入白色粒子增加闪烁感
         const color = Math.random() > 0.8 ? '#ffffff' : mainColor;
@@ -524,9 +588,12 @@
     // 动画循环（由 ensureAnimationRunning 保证全局只启动一条）
     function animateFireworks() {
       animationId = requestAnimationFrame(animateFireworks);
-      // 关键点：使用半透明黑色覆盖，形成拖尾效果
+      // 用 destination-out 按 15% 强度擦除旧像素形成拖尾，画布保持透明，CSS 径向渐变得以透出
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-out';
       ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
       ctx.fillRect(0, 0, viewWidth, viewHeight);
+      ctx.restore();
 
       // 先统一更新，再过滤掉消失的粒子，最后绘制（避免遍历中 splice 跳过元素）
       particles.forEach(particle => particle.update());
@@ -551,8 +618,9 @@
       setTimeout(() => explode(viewWidth / 3, viewHeight / 4), 300);
       setTimeout(() => explode(viewWidth * 2 / 3, viewHeight / 4), 600);
 
-      // 持续随机发射
+      // 持续随机发射（后台标签页暂停，避免 rAF 停摆时粒子堆积）
       setInterval(() => {
+        if (document.hidden) return;
         const x = Math.random() * viewWidth;
         // 爆炸点主要集中在屏幕上方 2/3 区域
         const y = Math.random() * viewHeight * 0.6;
@@ -574,12 +642,14 @@
       sans: "'PingFang SC', 'Microsoft YaHei', 'DengXian', sans-serif",
       serif: "'Songti SC', 'SimSun', 'Noto Serif SC', Georgia, serif",
       mono: "'SF Mono', Consolas, 'Courier New', monospace",
-      kai: "'Kaiti SC', 'KaiTi', 'STKaiti', serif"
+      kai: "'Kaiti SC', 'KaiTi', 'STKaiti', serif",
+      pixel: "'Ark Pixel', 'Fusion Pixel', monospace"
     };
     const fontSelect = document.getElementById('fontSelect');
 
     function applyFont(key) {
       document.documentElement.style.setProperty('--font-family', FONTS[key] || FONTS.sans);
+      document.body.classList.toggle('font-pixel', key === 'pixel');
     }
 
     let savedFont = null;
@@ -603,6 +673,18 @@
 
     // 默认常放烟花：如只想在新年零点触发，注释掉下面这行
     startFireworkShow();
+
+    // 初始化倒计时（放在所有变量就绪后，避免跨年瞬间加载触发 TDZ）
+    updateCountdown();
+
+    // 页面恢复可见时校正计时、清理过期粒子，并确保动画循环在运行
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) return;
+      clearTimeout(timerTimeout);
+      updateCountdown();
+      particles = particles.filter(p => p.alpha > 0);
+      ensureAnimationRunning();
+    });
   </script>
 </body>
 
