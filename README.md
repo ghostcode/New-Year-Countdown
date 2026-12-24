@@ -11,6 +11,7 @@
 - **实时倒计时**：按本地时区计算距离 `次年 1 月 1 日 00:00:00` 的天、时、分、秒，每秒刷新，数字采用等宽数字排版避免跳动。
 - **跨年切换**：倒计时归零后自动隐藏计时器与标题，显示红金渐变浮动的新年祝福语，烟花继续燃放。
 - **Canvas 烟花秀**：默认打开页面即持续燃放；重力 + 空气阻力 + 随机衰减的粒子物理模拟，半透明黑色逐帧覆盖形成拖尾发光效果；初始三连发，之后每 800 ms 随机发射。
+- **点击互动**：点击页面任意位置，即可在鼠标处额外绽放一束烟花。
 - **响应式与氛围**：暗色径向渐变背景、毛玻璃计时卡片、hover 交互、HiDPI 高清屏适配、移动端（≤ 600 px / `100dvh`）适配。
 
 ## 快速开始
@@ -42,7 +43,8 @@ New-Year-Countdown/
 | 倒计时 | `updateCountdown()` / `timerInterval` | `new Date().getFullYear() + 1` 生成目标年份；`setInterval(updateCountdown, 1000)` 更新 `#days` / `#hours` / `#minutes` / `#seconds` |
 | 粒子类 | `Particle` | 随机半径、发射角与速度；`gravity = 0.06`、`friction = 0.97`、`decay = 0.01~0.025` |
 | 爆炸生成 | `explode(x, y)` | 从红/金/白/橙/绿中随机取主色，生成 60–80 个粒子，20% 概率混入白色闪烁粒子 |
-| 动画循环 | `animateFireworks()` / `startFireworkShow()` | `requestAnimationFrame` + `rgba(0,0,0,0.15)` 覆盖形成拖尾；开场三连发后每 800 ms 随机发射 |
+| 动画循环 | `animateFireworks()` / `ensureAnimationRunning()` / `startFireworkShow()` | `requestAnimationFrame` + `rgba(0,0,0,0.15)` 覆盖形成拖尾；开场三连发后每 800 ms 随机发射，全局只启动一条循环 |
+| 点击触发 | `window` 的 `click` 监听 | 在 `event.clientX` / `event.clientY` 处调用 `explode()`，并复用同一条动画循环 |
 
 ## 自定义配置
 

@@ -326,7 +326,7 @@
       }
     }
 
-    // 动画循环（由 startFireworkShow 的 showStarted 保证只启动一条）
+    // 动画循环（由 ensureAnimationRunning 保证全局只启动一条）
     function animateFireworks() {
       animationId = requestAnimationFrame(animateFireworks);
       // 关键点：使用半透明黑色覆盖，形成拖尾效果
@@ -339,11 +339,17 @@
       particles.forEach(particle => particle.draw());
     }
 
+    // 确保动画循环已启动（幂等，自动烟花与点击烟花共用）
+    function ensureAnimationRunning() {
+      if (animationId !== null) return;
+      animateFireworks();
+    }
+
     // 开始烟花秀的函数（幂等，重复调用直接返回）
     function startFireworkShow() {
       if (showStarted) return;
       showStarted = true;
-      animateFireworks(); // 启动动画循环
+      ensureAnimationRunning(); // 启动动画循环
 
       // 初始来几个大爆炸
       explode(viewWidth / 2, viewHeight / 3);
@@ -358,6 +364,12 @@
         explode(x, y);
       }, 800); // 每 800ms 发射一次
     }
+
+    // 点击页面任意位置，在点击处放一束烟花
+    window.addEventListener('click', event => {
+      explode(event.clientX, event.clientY);
+      ensureAnimationRunning();
+    });
 
     // 默认常放烟花：如只想在新年零点触发，注释掉下面这行
     startFireworkShow();
