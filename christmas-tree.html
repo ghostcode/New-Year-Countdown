@@ -112,6 +112,13 @@
 
     .dock button:active { transform: scale(0.96); }
 
+    .dock button.active {
+      background: rgba(255, 217, 122, 0.24);
+      border-color: rgba(255, 217, 122, 0.7);
+      color: #fff6d6;
+      box-shadow: 0 0 14px rgba(255, 205, 110, 0.28);
+    }
+
     .dock select option {
       background: #101830;
       color: #fff;
@@ -125,8 +132,8 @@
     }
 
     @media (max-width: 600px) {
-      .dock { gap: 6px; padding: 6px 9px; }
-      .dock button, .dock select { font-size: 0.72rem; padding: 5px 10px; }
+      .dock { gap: 6px; padding: 6px 9px; flex-wrap: wrap; justify-content: center; max-width: 94vw; border-radius: 18px; }
+      .dock button, .dock select { font-size: 0.72rem; padding: 5px 9px; }
       .dock .hint { display: none; }
     }
   </style>
@@ -146,6 +153,11 @@
       <option value="neon">霓虹幻彩</option>
     </select>
     <button id="toggleSpin" type="button" aria-pressed="true">暂停旋转</button>
+    <button id="musicBtn" type="button" aria-pressed="false">♪ 播放音乐</button>
+    <select id="songSelect" aria-label="选择圣诞曲目">
+      <option value="jingle">铃儿响叮当</option>
+      <option value="silent">平安夜</option>
+    </select>
     <span class="hint">拖拽旋转 · 滚轮缩放 · 点击撒星光</span>
   </nav>
 
@@ -157,6 +169,8 @@
       const ctx = canvas.getContext('2d');
       const themeSelect = document.getElementById('themeSelect');
       const toggleSpin = document.getElementById('toggleSpin');
+      const musicBtn = document.getElementById('musicBtn');
+      const songSelect = document.getElementById('songSelect');
 
       const THEMES = {
         classic: {
@@ -183,6 +197,7 @@
       let W = 0, H = 0, dpr = 1;
       let angle = 0.4, pitch = 0.17, zoom = 1;
       let autoSpin = true;
+      let musicPulse = 0; // 音乐节拍脉冲，驱动彩灯与星星律动
       let time = 0;
       let lastFrame = performance.now();
       const FOCAL = 920, DIST = 720;
@@ -614,7 +629,7 @@
         const color = theme.lights[l.colorIndex];
         const twinkle = 0.68 + 0.32 * Math.sin(time * l.speed + l.phase);
         const depth = clamp(1 - (p.z + 220) / 440, 0, 1);
-        const sz = l.size * p.s * (0.82 + 0.28 * twinkle);
+        const sz = l.size * p.s * (0.82 + 0.28 * twinkle) * (1 + musicPulse * 0.22);
         const sprite = getGlow(color);
         ctx.globalAlpha = clamp((0.55 + depth * 0.45) * twinkle, 0.3, 1);
         ctx.drawImage(sprite, p.x - sz * 1.7, p.y - sz * 1.7, sz * 3.4, sz * 3.4);
@@ -693,7 +708,7 @@
       function drawStar() {
         const p = project(0, TREE_H + 30, 0);
         const r = 34 * p.s;
-        const pulse = 0.9 + 0.1 * Math.sin(time * 2.6);
+        const pulse = (0.9 + 0.1 * Math.sin(time * 2.6)) * (1 + musicPulse * 0.16);
 
         // 外层光晕
         const halo = getGlow(theme.star);
@@ -801,6 +816,7 @@
       function render(dt) {
         if (autoSpin) angle += dt * 0.32;
         time += dt;
+        musicPulse = getMusicPulse();
 
         drawBackground(dt);
         drawGround();
@@ -894,6 +910,192 @@
         const next = THEMES[themeSelect.value];
         if (next) theme = next;
       });
+
+      // ---------- 经典圣诞音乐（Web Audio 合成，零外部音频文件） ----------
+      // 曲目均为公有领域经典，[MIDI 音高, 拍数]
+      const SONGS = {
+        jingle: {
+          tempo: 132, beatsPerBar: 4, jingle: true, timbre: 'bell',
+          melody: [
+            [76,1],[76,1],[76,2], [76,1],[76,1],[76,2],
+            [76,1],[79,1],[72,1.5],[74,0.5], [76,4],
+            [77,1],[77,1],[77,1.5],[77,0.5], [77,1],[76,1],[76,1],[76,0.5],[76,0.5],
+            [76,1],[74,1],[74,1],[76,1], [74,2],[79,2],
+            [76,1],[76,1],[76,2], [76,1],[76,1],[76,2],
+            [76,1],[79,1],[72,1.5],[74,0.5], [76,4],
+            [77,1],[77,1],[77,1.5],[77,0.5], [77,1],[76,1],[76,1],[76,0.5],[76,0.5],
+            [79,1],[79,1],[77,1],[74,1], [72,4]
+          ],
+          chords: [
+            [48,60,64,67],[48,60,64,67],[48,60,64,67],[48,60,64,67],
+            [53,60,65,69],[48,60,64,67],[55,59,62,65],[48,60,64,67],
+            [48,60,64,67],[48,60,64,67],[48,60,64,67],[48,60,64,67],
+            [53,60,65,69],[48,60,64,67],[55,59,62,65],[48,60,64,67]
+          ]
+        },
+        silent: {
+          tempo: 76, beatsPerBar: 3, jingle: false, timbre: 'soft',
+          melody: [
+            [69,1.5],[71,0.5],[69,1],[65,3], [69,1.5],[71,0.5],[69,1],[65,3],
+            [76,2],[76,1],[72,3], [74,2],[74,1],[69,3],
+            [71,1.5],[72,0.5],[74,1],[72,1.5],[71,0.5],[69,1],
+            [67,1.5],[69,0.5],[71,1],[69,3],
+            [74,1.5],[74,0.5],[77,1],[76,1.5],[74,0.5],[72,1],
+            [71,1.5],[72,0.5],[74,1],[72,1.5],[71,0.5],[69,1],
+            [67,1.5],[69,0.5],[71,1],[69,3],
+            [65,1.5],[69,0.5],[65,1],[62,3], [65,3]
+          ],
+          chords: [
+            [53,65,69,72],[53,65,69,72],[48,60,64,67],[53,65,69,72],
+            [46,58,62,65],[48,60,64,67],[53,65,69,72],[46,58,62,65],
+            [53,65,69,72],[48,60,64,67],[53,65,69,72]
+          ]
+        }
+      };
+
+      let audioCtx = null, master = null, noiseBuf = null;
+      let isPlaying = false, loopTimer = null, beatTimes = [];
+
+      function ensureAudio() {
+        if (audioCtx) return;
+        const AC = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AC();
+        master = audioCtx.createGain();
+        master.gain.value = 0.26;
+        master.connect(audioCtx.destination);
+        const len = Math.floor(audioCtx.sampleRate * 0.25);
+        noiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        const data = noiseBuf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      }
+
+      // 钟琴 / 八音盒音色：基频正弦 + 二次泛音 + 指数衰减
+      function playNote(midi, at, dur, vol, timbre) {
+        const freq = 440 * Math.pow(2, (midi - 69) / 12);
+        const g = audioCtx.createGain();
+        g.connect(master);
+        const o1 = audioCtx.createOscillator();
+        o1.type = timbre === 'pad' ? 'triangle' : 'sine';
+        o1.frequency.value = freq;
+        const o2 = audioCtx.createOscillator();
+        o2.type = 'sine';
+        o2.frequency.value = timbre === 'pad' ? freq * 1.5 : freq * 2;
+        const g2 = audioCtx.createGain();
+        g2.gain.value = timbre === 'pad' ? 0.08 : (timbre === 'soft' ? 0.12 : 0.26);
+        o1.connect(g); o2.connect(g2); g2.connect(g);
+
+        const decay = timbre === 'pad' ? Math.max(dur * 1.15, 0.7) : Math.max(dur * 1.9, 0.5);
+        g.gain.setValueAtTime(0.0001, at);
+        g.gain.linearRampToValueAtTime(vol, at + (timbre === 'soft' ? 0.04 : 0.01));
+        g.gain.exponentialRampToValueAtTime(0.0001, at + decay);
+        o1.start(at); o2.start(at);
+        o1.stop(at + decay + 0.05); o2.stop(at + decay + 0.05);
+      }
+
+      // 圣诞铃铛：带通噪声 + 高频金属泛音
+      function playJingle(at, vol) {
+        const src = audioCtx.createBufferSource();
+        src.buffer = noiseBuf;
+        const bp = audioCtx.createBiquadFilter();
+        bp.type = 'bandpass'; bp.frequency.value = 4300; bp.Q.value = 1.6;
+        const g = audioCtx.createGain();
+        g.gain.setValueAtTime(0.0001, at);
+        g.gain.linearRampToValueAtTime(vol, at + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.0001, at + 0.17);
+        src.connect(bp); bp.connect(g); g.connect(master);
+        src.start(at); src.stop(at + 0.2);
+        for (const f of [2380, 3560]) {
+          const o = audioCtx.createOscillator();
+          const og = audioCtx.createGain();
+          o.type = 'sine'; o.frequency.value = f;
+          og.gain.setValueAtTime(0.0001, at);
+          og.gain.linearRampToValueAtTime(vol * 0.16, at + 0.003);
+          og.gain.exponentialRampToValueAtTime(0.0001, at + 0.2);
+          o.connect(og); og.connect(master);
+          o.start(at); o.stop(at + 0.22);
+        }
+      }
+
+      function scheduleLoop(startAt) {
+        const song = SONGS[songSelect.value] || SONGS.jingle;
+        const spb = 60 / song.tempo;
+        let beat = 0;
+        for (const [midi, len] of song.melody) {
+          const t = startAt + beat * spb;
+          playNote(midi, t, len * spb, song.timbre === 'soft' ? 0.25 : 0.20, song.timbre);
+          beatTimes.push(t);
+          beat += len;
+        }
+        const bars = Math.ceil(beat / song.beatsPerBar);
+        for (let b = 0; b < bars; b++) {
+          const chord = song.chords[b % song.chords.length];
+          chord.forEach((m, i) => {
+            playNote(m, startAt + b * song.beatsPerBar * spb, song.beatsPerBar * spb * 0.9,
+              i === 0 ? 0.085 : 0.04, 'pad');
+          });
+        }
+        if (song.jingle) {
+          for (let k = 0; k < Math.ceil(beat); k++) {
+            playJingle(startAt + k * spb, k % 4 === 0 ? 0.14 : 0.07);
+          }
+        }
+        const loopDur = beat * spb;
+        loopTimer = setTimeout(() => {
+          if (!isPlaying) return;
+          const nextAt = Math.max(audioCtx.currentTime + 0.05, startAt + loopDur);
+          beatTimes = beatTimes.filter(t => t >= audioCtx.currentTime - 0.1);
+          scheduleLoop(nextAt);
+        }, Math.max(100, (loopDur - 0.5) * 1000));
+      }
+
+      function getMusicPulse() {
+        if (!audioCtx || !isPlaying) return 0;
+        const now = audioCtx.currentTime;
+        while (beatTimes.length && beatTimes[0] < now - 0.45) beatTimes.shift();
+        let best = 0;
+        for (const t of beatTimes) {
+          const d = now - t;
+          if (d >= -0.02 && d < 0.45) best = Math.max(best, Math.exp(-Math.max(0, d) * 8));
+        }
+        return best;
+      }
+
+      function updateMusicBtn() {
+        musicBtn.textContent = isPlaying ? '停止音乐' : '播放音乐';
+        musicBtn.classList.toggle('active', isPlaying);
+        musicBtn.setAttribute('aria-pressed', String(isPlaying));
+      }
+
+      function startMusic() {
+        ensureAudio();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        isPlaying = true;
+        beatTimes = [];
+        scheduleLoop(audioCtx.currentTime + 0.08);
+        updateMusicBtn();
+      }
+
+      function stopMusic() {
+        isPlaying = false;
+        clearTimeout(loopTimer);
+        loopTimer = null;
+        beatTimes = [];
+        if (audioCtx && master) {
+          const old = master;
+          old.gain.setTargetAtTime(0, audioCtx.currentTime, 0.03);
+          setTimeout(() => { try { old.disconnect(); } catch (e) {} }, 180);
+          master = audioCtx.createGain();
+          master.gain.value = 0.26;
+          master.connect(audioCtx.destination);
+        }
+        updateMusicBtn();
+      }
+
+      musicBtn.addEventListener('click', () => isPlaying ? stopMusic() : startMusic());
+      songSelect.addEventListener('change', () => {
+        if (isPlaying) { stopMusic(); startMusic(); }
+      });
+      window.addEventListener('pagehide', stopMusic);
     })();
   </script>
 </body>
